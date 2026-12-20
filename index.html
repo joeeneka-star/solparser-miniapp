@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>SolParser</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #0f1115);
+    --bg2: var(--tg-theme-secondary-bg-color, #181b22);
+    --text: var(--tg-theme-text-color, #e8eaf0);
+    --hint: var(--tg-theme-hint-color, #8b90a0);
+    --accent: var(--tg-theme-button-color, #8a63ff);
+    --accent-text: var(--tg-theme-button-text-color, #ffffff);
+    --border: rgba(127, 127, 140, .22);
+    --ok: #33c48d;
+    --bad: #ff5d6c;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .wrap { padding: 14px 14px 90px; max-width: 640px; margin: 0 auto; }
+  header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .logo { width: 34px; height: 34px; border-radius: 10px; background: var(--accent); color: var(--accent-text);
+    display: grid; place-items: center; font-weight: 700; }
+  h1 { font-size: 18px; margin: 0; }
+  .sub { color: var(--hint); font-size: 12px; }
+  .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { flex: none; padding: 8px 12px; border-radius: 999px; background: var(--bg2); color: var(--text);
+    border: 1px solid var(--border); font-size: 14px; cursor: pointer; user-select: none; }
+  .tab.on { background: var(--accent); color: var(--accent-text); border-color: transparent; }
+  .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-bottom: 12px; }
+  .card h2 { font-size: 15px; margin: 0 0 4px; }
+  .desc { color: var(--hint); font-size: 13px; margin: 0 0 10px; }
+  textarea, input[type=number] { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px; font: 13px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; outline: none; }
+  textarea { min-height: 130px; resize: vertical; }
+  textarea:focus, input:focus { border-color: var(--accent); }
+  .count { font-size: 12px; color: var(--hint); margin-top: 6px; }
+  .count b { color: var(--text); }
+  .count .warn { color: var(--bad); }
+  .row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--border); }
+  .row:first-of-type { border-top: 0; }
+  .row .lbl { flex: 1; font-size: 13px; }
+  .row input { width: 78px; padding: 7px 8px; text-align: center; }
+  .row input::placeholder { color: var(--hint); }
+  .colhead { display: flex; gap: 8px; font-size: 11px; color: var(--hint); text-transform: uppercase; letter-spacing: .04em; }
+  .colhead span:first-child { flex: 1; }
+  .colhead span { width: 78px; text-align: center; }
+  .colhead span:first-child { text-align: left; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: 12px; padding: 4px 8px; border-radius: 8px; background: var(--bg); border: 1px solid var(--border); }
+  .opts { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; font-size: 14px; }
+  .opts label { display: flex; align-items: center; gap: 6px; }
+  .opts input[type=number] { width: 80px; padding: 6px 8px; }
+  .link { color: var(--accent); cursor: pointer; font-size: 13px; }
+  .btn { display: block; width: 100%; padding: 12px; border: 0; border-radius: 12px; background: var(--accent);
+    color: var(--accent-text); font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 4px; }
+  .btn.ghost { background: transparent; color: var(--accent); border: 1px solid var(--border); }
+  .notice { background: rgba(255, 93, 108, .12); border: 1px solid rgba(255, 93, 108, .4); color: var(--text);
+    border-radius: 12px; padding: 10px 12px; font-size: 13px; margin-bottom: 12px; display: none; }
+  .hidden { display: none; }
+  .seg { display: flex; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 3px; margin-bottom: 10px; }
+  .seg div { flex: 1; text-align: center; padding: 7px; border-radius: 8px; font-size: 13px; cursor: pointer; }
+  .seg div.on { background: var(--accent); color: var(--accent-text); }
+  #fallbackBtn { position: fixed; left: 14px; right: 14px; bottom: 14px; max-width: 612px; margin: 0 auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">SP</div>
+    <div><h1>SolParser</h1><div class="sub">девы и кошельки Solana</div></div>
+  </header>
+
+  <div class="notice" id="menuNotice">
+    Приложение открыто через меню, а отправлять задачи боту Telegram разрешает только из кнопки
+    «📱 Парсер» внизу чата. Закрой это окно и нажми её. Если кнопки нет, отправь боту /start.
+  </div>
+
+  <div class="tabs" id="tabs"></div>
+  <div id="panes"></div>
+</div>
+<button class="btn hidden" id="fallbackBtn"></button>
+
+<script>
+/* Поля пресетов. Должны совпадать с WALLET_FIELDS и DEV_FIELDS в solparser/analytics.py */
+const WALLET_FIELDS = {
+  "pnl": "PnL за 30 дней, $",
+  "roi": "ROI общий, %",
+  "avg_roi": "ROI средний по токенам, %",
+  "median_roi": "ROI медианный, %",
+  "winrate": "Win Rate с открытыми позициями, %",
+  "tokens": "Сколько токенов торговал",
+  "invested": "Вложено, $",
+  "avg_buy": "Средняя покупка, $",
+  "balance_sol": "Баланс, SOL",
+  "x2": "Сделок с иксом 2x+",
+  "x5": "Сделок с иксом 5x+",
+  "x10": "Сделок с иксом 10x+",
+  "fast_pct": "Доля быстрых сделок (<60 сек), %",
+  "profit_days_pct": "Прибыльных дней, %",
+  "days_since_trade": "Дней с последней сделки"
+};
+const DEV_FIELDS = {
+  "launches": "Сколько запусков",
+  "migrations": "Сколько миграций (от порога комиссий)",
+  "migration_pct": "% миграций",
+  "fake_migrations": "Фейковых миграций",
+  "best_ath": "Лучший ATH, $",
+  "min_migration_ath": "ATH каждой миграции не ниже, $",
+  "days_since_launch": "Дней с последнего запуска",
+  "balance_sol": "Баланс дева, SOL",
+  "last_has_socials": "Соцсеть у последнего токена (1 = есть)"
+};
+const DEFAULT_WALLET = {"min_tokens": 5, "min_winrate": 40, "min_pnl": 500, "max_fast_pct": 50, "max_days_since_trade": 7};
+const DEFAULT_DEV = {"min_launches": 2, "min_migrations": 1, "min_migration_pct": 20};
+/* Telegram пропускает из приложения в бота не больше 4096 байт */
+const MAX_DATA = 4000;
+
+const tg = window.Telegram && window.Telegram.WebApp;
+const ADDR = /\b[1-9A-HJ-NP-Za-km-z]{32,44}\b/g;
+
+function readState() {
+  try {
+    const s = new URLSearchParams(location.search).get("s");
+    if (!s) return {};
+    const b64 = s.replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(decodeURIComponent(escape(atob(b64 + "===".slice((b64.length + 3) % 4)))));
+  } catch (e) { return {}; }
+}
+const state = readState();
+const presets = {
+  w: Object.assign({}, state.w || DEFAULT_WALLET),
+  d: Object.assign({}, state.d || DEFAULT_DEV),
+};
+const maxTokens = (state.c && state.c.max_tokens) || 20;
+
+const TABS = [
+  { id: "traders", name: "Трейдеры", title: "Все трейдеры токена",
+    desc: "Все, кто торговал токеном: PnL на этом токене, вход, сколько держит. Быстро и дёшево, без анализа каждого кошелька.",
+    input: "CA токенов, каждый с новой строки", max: () => maxTokens },
+  { id: "scan", name: "Скан", title: "Скан токенов",
+    desc: "Топ трейдеры по PnL и топ холдеры, статистика каждого кошелька за 30 дней, фильтр пресета кошельков и общие кошельки.",
+    input: "CA токенов, каждый с новой строки", max: () => maxTokens, preset: "w" },
+  { id: "dev", name: "Дев", title: "История дева",
+    desc: "Запуски дева, миграции, % миграций и ATH. Подойдёт CA токена или кошелёк дева.",
+    input: "CA токена или кошелёк дева", max: () => 1 },
+  { id: "token_devs", name: "Девы токенов", title: "Девы списка токенов",
+    desc: "Дев каждого токена из списка и его статистика, плюс Excel, txt и файл для Axiom.",
+    input: "CA токенов, каждый с новой строки", max: () => 100 },
+  { id: "wallet", name: "Кошельки", title: "Анализ кошельков",
+    desc: "PnL, ROI, Win Rate, иксы и лучшие сделки за 30 дней. Один адрес даст карточку, несколько дадут Excel.",
+    input: "Адреса кошельков, каждый с новой строки", max: () => 80, preset: "w" },
+  { id: "devs", name: "База девов", title: "Девы из базы",
+    desc: "Девы, которых бот уже видел, отфильтрованные дев-пресетом. Кредиты Helius не тратятся.",
+    noInput: true, preset: "d", opts: "devs" },
+  { id: "export_wallets", name: "База кошельков", title: "Кошельки из базы",
+    desc: "Лучшие кошельки из базы по пресету кошельков. Кредиты Helius не тратятся.",
+    noInput: true, preset: "w", opts: "export" },
+  { id: "presets", name: "Пресеты", title: "Пресеты" },
+];
+
+let current = "traders";
+let presetKind = "w";
+const panes = document.getElementById("panes");
+const tabsEl = document.getElementById("tabs");
+
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v);
+  }
+  for (const k of kids) if (k != null) e.append(k);
+  return e;
+}
+
+function presetChips(kind) {
+  const p = presets[kind], fields = kind === "w" ? WALLET_FIELDS : DEV_FIELDS;
+  const keys = Object.keys(p);
+  const box = el("div", { class: "chips" });
+  if (!keys.length) box.append(el("span", { class: "chip" }, "без фильтров"));
+  for (const k of keys) {
+    const f = fields[k.slice(4)] || k;
+    box.append(el("span", { class: "chip" }, `${f.replace(/,.*$/, "")} ${k.startsWith("min_") ? "≥" : "≤"} ${p[k]}`));
+  }
+  return box;
+}
+
+function addrsOf(text) { return [...new Set((text || "").match(ADDR) || [])]; }
+
+function buildPane(t) {
+  const pane = el("div", { id: "pane-" + t.id, class: "hidden" });
+  if (t.id === "presets") { pane.append(buildPresets()); return pane; }
+  const card = el("div", { class: "card" }, el("h2", {}, t.title), el("p", { class: "desc" }, t.desc));
+  if (!t.noInput) {
+    const ta = el("textarea", { id: "in-" + t.id, placeholder: t.input, spellcheck: "false" });
+    const cnt = el("div", { class: "count", id: "cnt-" + t.id });
+    ta.addEventListener("input", () => { updateCount(t); updateMain(); });
+    card.append(ta, cnt);
+  }
+  if (t.opts === "devs") {
+    card.append(el("div", { class: "opts" },
+      el("label", {}, el("input", { type: "checkbox", id: "opt-devs-all" }), "все девы, без пресета")));
+  }
+  if (t.opts === "export") {
+    card.append(el("div", { class: "opts" },
+      el("label", {}, el("input", { type: "checkbox", id: "opt-exp-new" }), "только новые"),
+      el("label", {}, "сколько", el("input", { type: "number", id: "opt-exp-limit", min: "1", placeholder: "все" }))));
+  }
+  pane.append(card);
+  if (t.preset) {
+    pane.append(el("div", { class: "card" },
+      el("h2", {}, t.preset === "w" ? "Пресет кошельков" : "Дев-пресет"),
+      el("div", { id: "chips-" + t.id }),
+      el("div", { style: "margin-top:8px" },
+        el("span", { class: "link", onclick: () => { presetKind = t.preset; show("presets"); } }, "Изменить пресет →"))));
+  }
+  return pane;
+}
+
+function updateCount(t) {
+  const c = document.getElementById("cnt-" + t.id);
+  if (!c) return;
+  const n = addrsOf(document.getElementById("in-" + t.id).value).length, max = t.max();
+  c.innerHTML = "";
+  c.append("Адресов: ", el("b", {}, String(n)));
+  if (n > max) c.append(el("span", { class: "warn" }, ` · возьму первые ${max}`));
+  else c.append(` из ${max}`);
+}
+
+function buildPresets() {
+  const box = el("div", {});
+  const seg = el("div", { class: "seg" },
+    el("div", { id: "seg-w", onclick: () => { presetKind = "w"; renderPresetRows(); } }, "Кошельки"),
+    el("div", { id: "seg-d", onclick: () => { presetKind = "d"; renderPresetRows(); } }, "Девы"));
+  const card = el("div", { class: "card" },
+    el("p", { class: "desc" }, "Пустое поле = без ограничения. Пресет кошельков работает в «Скане», «Кошельках» и «Базе кошельков», дев-пресет в «Базе девов»."),
+    el("div", { class: "colhead" }, el("span", {}, "Поле"), el("span", {}, "мин"), el("span", {}, "макс")),
+    el("div", { id: "presetRows" }));
+  const reset = el("button", { class: "btn ghost", onclick: () => {
+    presets[presetKind] = Object.assign({}, presetKind === "w" ? DEFAULT_WALLET : DEFAULT_DEV);
+    renderPresetRows();
+  } }, "Вернуть стандартный");
+  box.append(seg, card, reset);
+  return box;
+}
+
+function renderPresetRows() {
+  document.getElementById("seg-w").className = presetKind === "w" ? "on" : "";
+  document.getElementById("seg-d").className = presetKind === "d" ? "on" : "";
+  const rows = document.getElementById("presetRows");
+  rows.innerHTML = "";
+  const fields = presetKind === "w" ? WALLET_FIELDS : DEV_FIELDS;
+  const p = presets[presetKind];
+  for (const [f, label] of Object.entries(fields)) {
+    const mk = (side) => {
+      const key = side + "_" + f;
+      const inp = el("input", { type: "number", inputmode: "decimal", step: "any", placeholder: "—" });
+      if (p[key] !== undefined) inp.value = p[key];
+      inp.addEventListener("input", () => {
+        const v = inp.value.trim().replace(",", ".");
+        if (v === "" || isNaN(Number(v))) delete p[key]; else p[key] = Number(v);
+      });
+      return inp;
+    };
+    rows.append(el("div", { class: "row" }, el("div", { class: "lbl" }, label), mk("min"), mk("max")));
+  }
+}
+
+function show(id) {
+  current = id;
+  for (const t of TABS) {
+    document.getElementById("pane-" + t.id).classList.toggle("hidden", t.id !== id);
+    document.getElementById("tab-" + t.id).classList.toggle("on", t.id === id);
+    if (t.preset && t.id === id) {
+      const c = document.getElementById("chips-" + t.id); c.innerHTML = ""; c.append(presetChips(t.preset));
+    }
+  }
+  if (id === "presets") renderPresetRows();
+  updateMain();
+}
+
+function mainLabel() {
+  if (current === "presets") return "Сохранить пресеты";
+  const t = TABS.find(x => x.id === current);
+  if (t.noInput) return "Выгрузить";
+  const n = addrsOf(document.getElementById("in-" + t.id).value).length;
+  return n ? `Запустить (${Math.min(n, t.max())})` : "Вставь адреса";
+}
+
+function canRun() {
+  const t = TABS.find(x => x.id === current);
+  if (current === "presets" || t.noInput) return true;
+  return addrsOf(document.getElementById("in-" + t.id).value).length > 0;
+}
+
+const fb = document.getElementById("fallbackBtn");
+function updateMain() {
+  const label = mainLabel(), ok = canRun();
+  if (tg && tg.MainButton && tg.initDataUnsafe !== undefined && tg.platform !== "unknown") {
+    tg.MainButton.setText(label);
+    if (ok) tg.MainButton.enable(); else tg.MainButton.disable();
+    tg.MainButton.show();
+  } else {
+    fb.classList.remove("hidden"); fb.textContent = label; fb.disabled = !ok; fb.style.opacity = ok ? 1 : .5;
+  }
+}
+
+function payload() {
+  const t = TABS.find(x => x.id === current);
+  const d = { a: current === "presets" ? "save" : current, w: presets.w, d: presets.d };
+  if (t && !t.noInput && t.id !== "presets") d.x = addrsOf(document.getElementById("in-" + t.id).value).slice(0, t.max());
+  if (current === "devs") d.o = { all: document.getElementById("opt-devs-all").checked };
+  if (current === "export_wallets") {
+    const lim = parseInt(document.getElementById("opt-exp-limit").value, 10);
+    d.o = { new: document.getElementById("opt-exp-new").checked };
+    if (lim > 0) d.o.limit = lim;
+  }
+  let s = JSON.stringify(d);
+  while (s.length > MAX_DATA && d.x && d.x.length > 1) { d.x.pop(); s = JSON.stringify(d); }
+  return s;
+}
+
+function submit() {
+  if (!canRun()) return;
+  const data = payload();
+  if (tg && tg.sendData) {
+    try { tg.sendData(data); return; } catch (e) { /* открыто не из кнопки клавиатуры */ }
+  }
+  document.getElementById("menuNotice").style.display = "block";
+}
+
+for (const t of TABS) {
+  tabsEl.append(el("div", { class: "tab", id: "tab-" + t.id, onclick: () => show(t.id) }, t.name));
+  panes.append(buildPane(t));
+  if (!t.noInput && t.id !== "presets") setTimeout(() => updateCount(t));
+}
+fb.addEventListener("click", submit);
+if (tg) {
+  tg.ready(); tg.expand();
+  if (tg.MainButton) tg.MainButton.onClick(submit);
+  /* sendData работает только если приложение открыто кнопкой клавиатуры: тогда initData пустой */
+  if (tg.initData) document.getElementById("menuNotice").style.display = "block";
+}
+show("traders");
+</script>
+</body>
+</html>
